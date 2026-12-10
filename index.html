@@ -8,10 +8,19 @@
 :root{--bg:#f1ede4;--ink:#22223b;--card:#fff;--line:#c9c2b0}
 @media (prefers-color-scheme:dark){:root{--bg:#171a2b;--ink:#ece8dc;--card:#262a42;--line:#454a6b}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px}
 h1{margin:0;font-size:28px}
+.card{width:min(100%,480px);background:var(--card);border:3px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:16px;opacity:.8}
+.row{display:flex;gap:8px}
+.opt{font:inherit;font-weight:700;font-size:18px;padding:14px;border-radius:12px;border:3px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.row .opt{flex:1;text-align:center}
+.opt.sel{border-color:#2b6fd6;background:rgba(43,111,214,.18)}
+.go{font:inherit;font-weight:700;font-size:20px;padding:16px;border-radius:12px;border:0;background:#2f9e5b;color:#fff;cursor:pointer}
 .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;width:min(100%,480px)}
-select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.bar .opt{padding:8px 12px;font-size:16px}
+#game{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
 #st{width:min(100%,480px);text-align:center;font-weight:700;font-size:18px;padding:6px 10px;border-radius:12px;background:var(--card);border:3px solid var(--line)}
 #wrap{position:relative;width:min(100%,480px);aspect-ratio:1;border-radius:12px;overflow:hidden}
 #wrap svg{position:absolute;inset:0;width:100%;height:100%}
@@ -24,11 +33,28 @@ select{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid var(--lin
 </style>
 </head>
 <body>
-<div class="bar"><h1>Ludo</h1>
-<label>Khilari <select id="np"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select></label></div>
-<div id="st"></div>
-<div id="wrap"></div>
-<button id="dice" aria-label="Dice phenko">🎲</button>
+
+<div id="menu" class="card">
+  <h1>🎲 Ludo</h1>
+  <h2>Kaise khelna hai?</h2>
+  <button class="opt sel" data-m="cpu">🤖 Computer ke saath</button>
+  <button class="opt" data-m="local">👥 Dosto ke saath (ek phone)</button>
+  <h2>Kitne khilari?</h2>
+  <div class="row">
+    <button class="opt" data-n="2">2</button>
+    <button class="opt" data-n="3">3</button>
+    <button class="opt sel" data-n="4">4</button>
+  </div>
+  <button class="go" id="go">▶ Khel shuru karo</button>
+</div>
+
+<div id="game" hidden>
+  <div class="bar"><h1>Ludo</h1><button class="opt" id="back">☰ Menu</button></div>
+  <div id="st"></div>
+  <div id="wrap"></div>
+  <button id="dice" aria-label="Dice phenko">🎲</button>
+</div>
+
 <script>
 const COL=['#d6453d','#2f9e5b','#f0b429','#2b6fd6'],NM=['Laal','Hara','Peela','Neela'];
 const P=[];function seg(x,y,dx,dy,n){for(let i=0;i<n;i++)P.push([x+dx*i,y+dy*i])}
@@ -38,8 +64,19 @@ const HOME=[i=>[1+i,7],i=>[7,1+i],i=>[13-i,7],i=>[7,13-i]];
 const BO=[[0,0],[9,0],[9,9],[0,9]],BS=[[1,1],[4,1],[1,4],[4,4]];
 const SAFE=new Set();for(let k=0;k<4;k++){SAFE.add(13*k);SAFE.add((13*k+8)%52)}
 const ORDER={2:[0,2],3:[0,1,2],4:[0,1,2,3]};
-let act,T,cur,roll,phase;
 const $=id=>document.getElementById(id);
+let mode='cpu',count=4,gid=0,act,T,cur,roll,phase;
+
+/* ---------- Menu ---------- */
+function pick(attr,val){document.querySelectorAll('['+attr+']').forEach(b=>b.classList.toggle('sel',b.getAttribute(attr)==val))}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;pick('data-m',mode)});
+document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=+b.dataset.n;pick('data-n',count)});
+$('go').onclick=()=>{$('menu').hidden=true;$('game').hidden=false;newGame()};
+$('back').onclick=()=>{gid++;$('game').hidden=true;$('menu').hidden=false};
+
+/* ---------- Helpers ---------- */
+const isCPU=pl=>mode==='cpu'&&pl!==0;
+const nm=pl=>NM[pl]+(isCPU(pl)?' (Computer)':'');
 
 function drawBoard(){
   let s='<svg viewBox="0 0 15 15"><rect width="15" height="15" fill="#faf6ea"/>';
@@ -71,39 +108,81 @@ function render(){
   }));
 }
 function status(t){const e=$('st');e.textContent=t;e.style.borderColor=phase==='over'?'#22223b':COL[act[cur]]}
+
+/* ---------- Game ---------- */
 function newGame(){
-  const n=+$('np').value;act=ORDER[n];T=[0,1,2,3].map(()=>[-1,-1,-1,-1]);cur=0;roll=0;phase='roll';
+  gid++;
+  act=ORDER[count];T=[0,1,2,3].map(()=>[-1,-1,-1,-1]);cur=0;roll=0;phase='roll';
   drawBoard();
   act.forEach(pl=>[0,1,2,3].forEach(i=>{
     const b=document.createElement('button');b.className='tk';b.id='t'+pl+i;b.style.background=COL[pl];
-    b.setAttribute('aria-label',NM[pl]+' goti '+(i+1));b.onclick=()=>move(pl,i);$('wrap').appendChild(b)}));
-  $('dice').textContent='🎲';render();status(NM[act[cur]]+" ki baari — dice phenko");
+    b.setAttribute('aria-label',NM[pl]+' goti '+(i+1));
+    b.onclick=()=>{if(!isCPU(pl))move(pl,i)};
+    $('wrap').appendChild(b)}));
+  $('dice').textContent='🎲';render();
+  status(nm(act[cur])+" ki baari"+(isCPU(act[cur])?"":" — dice phenko"));
+  auto();
+}
+function auto(){
+  if(phase==='roll'&&isCPU(act[cur])){const g=gid;setTimeout(()=>{if(g===gid)doRoll()},900)}
 }
 function movable(pl,r){return[0,1,2,3].filter(i=>{const p=T[pl][i];return p===-1?r===6:p+r<=56})}
+
+function capt(pl,np){
+  if(np>50)return false;
+  const g=(np+13*pl)%52;
+  if(SAFE.has(g))return false;
+  return act.some(o=>o!==pl&&T[o].some(q=>q>=0&&q<=50&&(q+13*o)%52===g));
+}
+function aiPick(pl,r){
+  const sc=i=>{
+    const p=T[pl][i],np=p===-1?0:p+r;let s=np;
+    if(p===-1)s+=50;
+    if(np===56)s+=100;
+    if(np<=50&&SAFE.has((np+13*pl)%52))s+=20;
+    if(capt(pl,np))s+=200;
+    return s;
+  };
+  return movable(pl,r).sort((a,b)=>sc(b)-sc(a))[0];
+}
+
 function doRoll(){
   if(phase==='over')return newGame();
   if(phase!=='roll')return;
   const d=$('dice');d.classList.remove('r');void d.offsetWidth;d.classList.add('r');
   roll=1+Math.floor(Math.random()*6);d.textContent=roll;
-  const pl=act[cur],m=movable(pl,roll);
-  if(!m.length){phase='wait';status(NM[pl]+": koi chaal nahi");setTimeout(()=>next(),900);return}
-  phase='move';status(NM[pl]+": goti chuno");
+  const pl=act[cur],m=movable(pl,roll),g=gid;
+  if(!m.length){phase='wait';status(nm(pl)+": koi chaal nahi");setTimeout(()=>{if(g===gid)next()},900);return}
+  phase='move';
+  if(isCPU(pl)){
+    status(nm(pl)+" chal raha hai...");
+    setTimeout(()=>{if(g===gid)move(pl,aiPick(pl,roll))},900);
+    return;
+  }
+  status(nm(pl)+": goti chuno");
   m.forEach(i=>{const e=$('t'+pl+i);e.classList.add('ok');e.tabIndex=0});
 }
-function next(){cur=(cur+1)%act.length;phase='roll';status(NM[act[cur]]+" ki baari — dice phenko")}
+function next(){
+  cur=(cur+1)%act.length;phase='roll';
+  status(nm(act[cur])+" ki baari"+(isCPU(act[cur])?"":" — dice phenko"));
+  auto();
+}
 function move(pl,i){
   if(phase!=='move'||pl!==act[cur]||!movable(pl,roll).includes(i))return;
-  const p=T[pl][i],np=p===-1?0:p+roll;T[pl][i]=np;
-  let cap=false;
-  if(np<=50){const g=(np+13*pl)%52;
-    if(!SAFE.has(g))act.forEach(o=>{if(o===pl)return;T[o].forEach((q,j)=>{if(q>=0&&q<=50&&(q+13*o)%52===g){T[o][j]=-1;cap=true}})})}
+  const p=T[pl][i],np=p===-1?0:p+roll;
+  const cap=capt(pl,np);
+  if(cap){const g=(np+13*pl)%52;
+    act.forEach(o=>{if(o===pl)return;T[o].forEach((q,j)=>{if(q>=0&&q<=50&&(q+13*o)%52===g)T[o][j]=-1})})}
+  T[pl][i]=np;
   render();
-  if(T[pl].every(p=>p===56)){phase='over';status('🏆 '+NM[pl]+' jeet gaya!');$('dice').textContent='Naya';return}
-  if(roll===6||cap||np===56){phase='roll';status(NM[pl]+(cap?": goti kaati! Dobara phenko":": dobara phenko"))}
-  else next();
+  if(T[pl].every(x=>x===56)){phase='over';status('🏆 '+nm(pl)+' jeet gaya!');$('dice').textContent='Naya';return}
+  if(roll===6||cap||np===56){
+    phase='roll';
+    status(nm(pl)+(cap?": goti kaati! Dobara":": Dobara")+(isCPU(pl)?"":" phenko"));
+    auto();
+  } else next();
 }
-$('dice').onclick=doRoll;$('np').onchange=newGame;
-newGame();
+$('dice').onclick=()=>{if(phase!=='over'&&isCPU(act[cur]))return;doRoll()};
 </script>
 </body>
 </html>
