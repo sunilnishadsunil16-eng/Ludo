@@ -26,8 +26,11 @@ h1{margin:0;font-size:26px;text-shadow:0 2px 0 #0006}
 #st,#sst{width:min(100%,480px);text-align:center;font-weight:700;font-size:18px;padding:6px 10px;border-radius:12px;background:#141d5c;border:3px solid var(--line)}
 .chips{display:flex;gap:6px;width:min(100%,480px)}
 .chips span{flex:1;text-align:center;font-weight:700;font-size:14px;padding:6px 2px;border-radius:10px;color:#fff;text-shadow:0 1px 2px #0006}
-#wrap,#swrap{position:relative;width:min(100%,480px);aspect-ratio:1;border:6px solid #f2c14e;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 7px 0 #a8791d,0 14px 26px #000a}
-#wrap svg,#swrap svg{position:absolute;inset:0;width:100%;height:100%}
+#wrap,#swrap,#pv{position:relative;border:6px solid #f2c14e;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 7px 0 #a8791d,0 14px 26px #000a}
+#wrap{width:min(100%,480px);aspect-ratio:1}
+#swrap{width:min(100%,400px);aspect-ratio:2/3}
+#pv{width:min(100%,280px);aspect-ratio:2/3;border-width:4px}
+#wrap svg,#swrap svg,#pv svg{position:absolute;inset:0;width:100%;height:100%}
 .tk{position:absolute;width:5.6%;aspect-ratio:1;border-radius:50%;border:2px solid rgba(255,255,255,.95);transform:translate(-50%,-50%);transition:left .17s,top .17s;padding:0;background-image:radial-gradient(circle at 35% 30%,rgba(255,255,255,.85),rgba(255,255,255,0) 48%);box-shadow:0 2px 0 rgba(0,0,0,.5),0 4px 6px rgba(0,0,0,.5)}
 .tk.ok{cursor:pointer;animation:p .8s infinite;z-index:5}
 @keyframes p{50%{box-shadow:0 0 0 6px rgba(255,255,255,.7),0 4px 6px rgba(0,0,0,.5)}}
@@ -59,6 +62,17 @@ h1{margin:0;font-size:26px;text-shadow:0 2px 0 #0006}
   </div>
   <button class="go" id="go">▶ Khel shuru karo</button>
   <button class="opt" id="share">📲 Dost ko bulao</button>
+</div>
+
+<div id="pick" class="card" hidden style="align-items:center">
+  <div class="bar" style="width:100%"><h1>Board chuno</h1><button class="opt" id="pback">☰ Menu</button></div>
+  <div id="bname" class="opt sel" style="text-align:center;width:100%"></div>
+  <div id="pv"></div>
+  <div class="row" style="width:100%">
+    <button class="opt" id="pl">◀</button>
+    <button class="go" id="psel" style="flex:3">SELECT</button>
+    <button class="opt" id="pr">▶</button>
+  </div>
 </div>
 
 <div id="game" hidden>
@@ -145,11 +159,11 @@ document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=+b.dataset.n;pick('data-n',count)});
 $('go').onclick=()=>{
   $('menu').hidden=true;
-  if(game==='snl'){$('snl').hidden=false;newSnl()}
+  if(game==='snl'){$('pick').hidden=false;showPick()}
   else{$('game').hidden=false;newGame()}
 };
-function goMenu(){gid++;$('game').hidden=true;$('snl').hidden=true;$('menu').hidden=false;showCoins();dailyBtn()}
-$('back').onclick=goMenu;$('sback').onclick=goMenu;
+function goMenu(){gid++;$('game').hidden=true;$('snl').hidden=true;$('pick').hidden=true;$('menu').hidden=false;showCoins();dailyBtn()}
+$('back').onclick=goMenu;$('sback').onclick=goMenu;$('pback').onclick=goMenu;
 
 const isCPU=pl=>mode==='cpu'&&pl!==0;
 const nm=pl=>NM[pl]+(isCPU(pl)?' (Computer)':'');
@@ -279,65 +293,80 @@ async function move(pl,i){
 $('dice').onclick=()=>{if(phase!=='over'&&isCPU(act[cur]))return;doRoll()};
 
 /* ================= SAAP SEEDHI ================= */
-const LAD={1:38,4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100};
-const SNK={16:6,47:26,49:11,56:53,62:19,64:60,87:24,93:73,95:75,98:78};
-const JUMP=Object.assign({},LAD,SNK);
-const SN=[['#2ecc71','#1b8f4e'],['#e74c3c','#a52a1e'],['#a569d6','#6c3483'],['#f39c12','#b9770e'],['#1abc9c','#117a65']];
-let sp,sc,sph,sroll;
-function sxy(n){n=Math.max(n,1);const i=n-1,r=Math.floor(i/10);let c=i%10;if(r%2)c=9-c;return[c*10+5,(9-r)*10+5]}
-function drawSnl(){
-  let s='<svg viewBox="0 0 100 100">';
+const BOARDS=[
+  {n:'Board 1',
+   L:{1:38,4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100},
+   S:{16:6,47:26,49:11,56:53,62:19,64:60,87:24,93:73,95:75,98:78},
+   pal:['#ff8a80','#ffd180','#fff59d','#a5d6a7','#80deea','#b39ddb']},
+  {n:'Board 2',
+   L:{2:23,8:34,15:44,22:41,37:62,46:67,50:72,66:85,78:98},
+   S:{97:61,94:68,89:52,83:57,76:42,64:29,58:19,49:12,33:10,26:4},
+   pal:['#ff7043','#ffee58','#66bb6a','#29b6f6','#ab47bc','#ec407a']}
+];
+const SN=[['#2ecc71','#1b8f4e'],['#ff5252','#b71c1c'],['#b388ff','#6a1b9a'],['#ffb300','#e65100'],['#26c6da','#00838f']];
+let bi=0,JUMP={},sp,sc,sph,sroll;
+function sxy(n){n=Math.max(n,1);const i=n-1,r=Math.floor(i/10);let c=i%10;if(r%2)c=9-c;return[c*10+5,(9-r)*15+7.5]}
+function snlSvg(b){
+  let s='<svg viewBox="0 0 100 150">';
   for(let n=1;n<=100;n++){
     const[x,y]=sxy(n),r=Math.floor((n-1)/10),c=(n-1)%10;
-    s+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="${n===100?'#ffd24d':(r+c)%2?'#fff4d6':'#bfe3b4'}" stroke="#a89f88" stroke-width=".2"/>`;
-    s+=`<text x="${x-4}" y="${y-1.8}" font-size="2.8" fill="#5b5340">${n}</text>`;
+    s+=`<rect x="${x-5}" y="${y-7.5}" width="10" height="15" fill="${n===100?'#ffd24d':b.pal[(r+c)%b.pal.length]}" stroke="#fff" stroke-width=".35"/>`;
+    s+=`<text x="${x-4.3}" y="${y-4}" font-size="3.4" font-weight="700" fill="#2b2b2b">${n}</text>`;
   }
-  Object.keys(LAD).forEach(a=>{
-    const p=sxy(+a),q=sxy(LAD[a]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=-uy*1.6,ny=ux*1.6;
+  s+=`<text x="${sxy(100)[0]}" y="${sxy(100)[1]+5}" font-size="8" text-anchor="middle">🚩</text>`;
+  /* Seedhiyan */
+  Object.keys(b.L).forEach(a=>{
+    const p=sxy(+a),q=sxy(b.L[a]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=-uy*1.8,ny=ux*1.8;
     const rail=(sg,w,col)=>`<line x1="${(p[0]+sg*nx).toFixed(1)}" y1="${(p[1]+sg*ny).toFixed(1)}" x2="${(q[0]+sg*nx).toFixed(1)}" y2="${(q[1]+sg*ny).toFixed(1)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
-    s+=rail(1,1.4,'#6b3f17')+rail(-1,1.4,'#6b3f17');
+    s+=rail(1,1.7,'#0b5d6b')+rail(-1,1.7,'#0b5d6b');
     for(let t=3;t<L-1;t+=4){const cx=p[0]+ux*t,cy=p[1]+uy*t;
-      s+=`<line x1="${(cx+nx).toFixed(1)}" y1="${(cy+ny).toFixed(1)}" x2="${(cx-nx).toFixed(1)}" y2="${(cy-ny).toFixed(1)}" stroke="#e0ad66" stroke-width="1" stroke-linecap="round"/>`;}
-    s+=rail(1,.5,'#c98f4e')+rail(-1,.5,'#c98f4e');
+      const ln=(w,col)=>`<line x1="${(cx+nx).toFixed(1)}" y1="${(cy+ny).toFixed(1)}" x2="${(cx-nx).toFixed(1)}" y2="${(cy-ny).toFixed(1)}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`;
+      s+=ln(1.4,'#0b5d6b')+ln(.8,'#c8f8ff');}
+    s+=rail(1,.9,'#7fefff')+rail(-1,.9,'#7fefff');
   });
-  Object.keys(SNK).forEach((a,k)=>{
-    const p=sxy(+a),q=sxy(SNK[a]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
-    const w=Math.max(1,Math.round(L/16)),amp=Math.min(5,1.6+L*.06),N=40,[c1,c2]=SN[k%SN.length];
+  /* Saap */
+  Object.keys(b.S).forEach((a,k)=>{
+    const p=sxy(+a),q=sxy(b.S[a]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1,nx=-dy/L,ny=dx/L;
+    const w=Math.max(1,Math.round(L/22)),amp=Math.min(5.5,1.8+L*.05),N=44,[c1,c2]=SN[k%SN.length];
     const pts=[];
     for(let i=0;i<=N;i++){
       const t=i/N,off=Math.sin(t*Math.PI*2*w)*amp*(1-t*.4);
-      pts.push([p[0]+dx*t+nx*off,p[1]+dy*t+ny*off,2.6-2*t]);
+      pts.push([p[0]+dx*t+nx*off,p[1]+dy*t+ny*off,2.7-2.1*t]);
     }
-    let b='';
-    pts.forEach(([x,y,r])=>b+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r+.4).toFixed(2)}" fill="#1b1b1b"/>`);
-    pts.forEach(([x,y,r],i)=>b+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="${i%5<3?c1:c2}"/>`);
+    let o='';
+    pts.forEach(([x,y,r])=>o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r+.45).toFixed(2)}" fill="#1b1b1b"/>`);
+    pts.forEach(([x,y,r],i)=>o+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="${i%5<3?c1:c2}"/>`);
     const[hx,hy]=pts[0],[ex,ey]=pts[2],ang=(Math.atan2(hy-ey,hx-ex)*180/Math.PI).toFixed(0);
-    b+=`<g transform="translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${ang})">`
+    o+=`<g transform="translate(${hx.toFixed(1)} ${hy.toFixed(1)}) rotate(${ang})">`
       +`<path d="M3 0 L6 0 M6 0 L7.4 -1 M6 0 L7.4 1" stroke="#ff2d2d" stroke-width=".5" fill="none" stroke-linecap="round"/>`
       +`<ellipse cx="1" cy="0" rx="3.6" ry="2.9" fill="${c1}" stroke="#1b1b1b" stroke-width=".5"/>`
       +`<circle cx="1.3" cy="-1.5" r="1" fill="#fff"/><circle cx="1.3" cy="1.5" r="1" fill="#fff"/>`
-      +`<circle cx="1.6" cy="-1.5" r=".5" fill="#111"/><circle cx="1.6" cy="1.5" r=".5" fill="#111"/>`
-      +`</g>`;
-    s+=b;
+      +`<circle cx="1.6" cy="-1.5" r=".5" fill="#111"/><circle cx="1.6" cy="1.5" r=".5" fill="#111"/></g>`;
+    s+=o;
   });
-  s+='</svg>';
-  $('swrap').innerHTML=s;
+  return s+'</svg>';
 }
+function showPick(){$('bname').textContent=BOARDS[bi].n+' ('+(bi+1)+'/'+BOARDS.length+')';$('pv').innerHTML=snlSvg(BOARDS[bi])}
+$('pl').onclick=()=>{bi=(bi+BOARDS.length-1)%BOARDS.length;showPick()};
+$('pr').onclick=()=>{bi=(bi+1)%BOARDS.length;showPick()};
+$('psel').onclick=()=>{$('pick').hidden=true;$('snl').hidden=false;newSnl()};
+
 function renderS(){
   const g={};
   act.forEach(pl=>{const k=Math.max(sp[pl],1);(g[k]=g[k]||[]).push(pl)});
   Object.keys(g).forEach(k=>g[k].forEach((pl,j)=>{
     const[x,y]=sxy(+k),n=g[k].length,e=$('s'+pl);
-    e.style.left=(x+(j-(n-1)/2)*3)+'%';e.style.top=y+'%';
+    e.style.left=(x+(j-(n-1)/2)*3)+'%';e.style.top=(y/1.5)+'%';
   }));
 }
 function sstatus(t){const e=$('sst');e.textContent=t;e.style.borderColor=sph==='over'?'#fff':COL[act[sc]];chipsFor($('schips'),sc)}
 function newSnl(){
   gid++;
+  JUMP=Object.assign({},BOARDS[bi].L,BOARDS[bi].S);
   act=ORDER[count];sp={};act.forEach(pl=>sp[pl]=0);sc=0;sph='roll';sroll=0;
-  drawSnl();
+  $('swrap').innerHTML=snlSvg(BOARDS[bi]);
   act.forEach(pl=>{
-    const b=document.createElement('button');b.className='tk';b.id='s'+pl;b.style.backgroundColor=COL[pl];b.style.width='5%';b.tabIndex=-1;
+    const b=document.createElement('button');b.className='tk';b.id='s'+pl;b.style.backgroundColor=COL[pl];b.style.width='5.4%';b.tabIndex=-1;
     b.setAttribute('aria-label',NM[pl]);$('swrap').appendChild(b)});
   setDice($('sdice'),4);renderS();showCoins();
   sstatus(nm(act[sc])+" ki baari"+(isCPU(act[sc])?"":" — dice phenko"));
@@ -352,47 +381,4 @@ function snext(){
   sauto();
 }
 function sRollDice(){
-  if(sph==='over')return newSnl();
-  if(sph!=='roll')return;
-  const d=$('sdice');d.classList.remove('r');void d.offsetWidth;d.classList.add('r');
-  sRoll();sroll=1+Math.floor(Math.random()*6);setDice(d,sroll);
-  sMove();
-}
-async function sMove(){
-  const pl=act[sc],r=sroll,g=gid;sph='anim';
-  const s0=sp[pl];
-  if(s0+r>100){
-    sstatus(nm(pl)+": 100 par exact number chahiye");
-    await sleep(900);if(g!==gid)return;return snext();
-  }
-  for(let q=s0+1;q<=s0+r;q++){
-    sp[pl]=q;renderS();tone(480+q*3,.06,'triangle');
-    await sleep(170);if(g!==gid)return;
-  }
-  const n=sp[pl];
-  if(JUMP[n]){
-    const up=JUMP[n]>n;
-    await sleep(300);if(g!==gid)return;
-    if(up)[523,659,784,988].forEach((f,i)=>tone(f,.12,'sine',.12,i*.07));
-    else[600,450,330,220].forEach((f,i)=>tone(f,.15,'sawtooth',.1,i*.09));
-    sp[pl]=JUMP[n];renderS();
-    sstatus(nm(pl)+(up?": seedhi mili! 🪜":": saap ne kaata! 🐍"));
-    if(mode==='cpu'&&pl===0&&up)addCoins(3);
-    await sleep(700);if(g!==gid)return;
-  }
-  if(sp[pl]===100){
-    sph='over';sWin();
-    let extra='';
-    if(mode==='cpu'&&pl===0){addCoins(50);extra=' (+50 🪙)'}
-    sstatus('🏆 '+nm(pl)+' jeet gaya!'+extra+' Dice dabao: naya game');return;
-  }
-  if(r===6){sph='roll';sstatus(nm(pl)+": 6! Dobara"+(isCPU(pl)?"":" phenko"));sauto()}
-  else snext();
-}
-$('sdice').onclick=()=>{if(sph!=='over'&&isCPU(act[sc]))return;sRollDice()};
-
-setDice($('dice'),4);setDice($('sdice'),4);
-showCoins();dailyBtn();
-</script>
-</body>
-</html>
+  if(sph==='over'
