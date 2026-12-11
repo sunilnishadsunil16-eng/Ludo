@@ -2,7 +2,7 @@
 <html lang="hi">
 <head>
 <meta charset="utf-8">
-<title>Ludo</title>
+<title>Ludo & Saap Seedhi</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#f1ede4;--ink:#22223b;--card:#fff;--line:#c9c2b0}
@@ -22,24 +22,29 @@ h1{margin:0;font-size:28px}
 .gold{border-color:#f0b429}
 .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;width:min(100%,480px)}
 .bar .opt,.top .opt{padding:8px 12px;font-size:16px;flex:0}
-#coins,#coins2{font-weight:700;font-size:18px}
-#game{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
-#st{width:min(100%,480px);text-align:center;font-weight:700;font-size:18px;padding:6px 10px;border-radius:12px;background:var(--card);border:3px solid var(--line)}
-#wrap{position:relative;width:min(100%,480px);aspect-ratio:1;border-radius:12px;overflow:hidden}
-#wrap svg{position:absolute;inset:0;width:100%;height:100%}
+#coins,#coins2,#coins3{font-weight:700;font-size:18px}
+#game,#snl{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
+#st,#sst{width:min(100%,480px);text-align:center;font-weight:700;font-size:18px;padding:6px 10px;border-radius:12px;background:var(--card);border:3px solid var(--line)}
+#wrap,#swrap{position:relative;width:min(100%,480px);aspect-ratio:1;border-radius:12px;overflow:hidden}
+#wrap svg,#swrap svg{position:absolute;inset:0;width:100%;height:100%}
 .tk{position:absolute;width:5.4%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);transition:left .17s,top .17s;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .tk.ok{cursor:pointer;animation:p .8s infinite;z-index:5}
 @keyframes p{50%{box-shadow:0 0 0 5px rgba(34,34,59,.45)}}
-#dice{font:700 40px system-ui,sans-serif;width:84px;height:84px;border-radius:18px;border:3px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
-#dice.r{animation:s .35s}
+#dice,#sdice{font:700 40px system-ui,sans-serif;width:84px;height:84px;border-radius:18px;border:3px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+#dice.r,#sdice.r{animation:s .35s}
 @keyframes s{25%{transform:rotate(-12deg)}75%{transform:rotate(12deg)}}
 </style>
 </head>
 <body>
 
 <div id="menu" class="card">
-  <div class="row top"><h1>🎲 Ludo</h1><span id="coins">🪙 0</span><button class="opt snd">🔊</button></div>
+  <div class="row top"><h1>🎮 Games</h1><span id="coins">🪙 0</span><button class="opt snd">🔊</button></div>
   <button class="opt gold" id="daily">🎁 Roz ka inaam lo</button>
+  <h2>Konsa game?</h2>
+  <div class="row">
+    <button class="opt sel" data-g="ludo">🎲 Ludo</button>
+    <button class="opt" data-g="snl">🐍 Saap Seedhi</button>
+  </div>
   <h2>Kaise khelna hai?</h2>
   <button class="opt sel" data-m="cpu">🤖 Computer ke saath</button>
   <button class="opt" data-m="local">👥 Dosto ke saath (ek phone)</button>
@@ -60,6 +65,13 @@ h1{margin:0;font-size:28px}
   <button id="dice" aria-label="Dice phenko">🎲</button>
 </div>
 
+<div id="snl" hidden>
+  <div class="bar"><h1>🐍 Saap Seedhi</h1><span id="coins3">🪙 0</span><button class="opt snd">🔊</button><button class="opt" id="sback">☰ Menu</button></div>
+  <div id="sst"></div>
+  <div id="swrap"></div>
+  <button id="sdice" aria-label="Dice phenko">🎲</button>
+</div>
+
 <script>
 const COL=['#d6453d','#2f9e5b','#f0b429','#2b6fd6'],NM=['Laal','Hara','Peela','Neela'];
 const P=[];function seg(x,y,dx,dy,n){for(let i=0;i<n;i++)P.push([x+dx*i,y+dy*i])}
@@ -71,7 +83,7 @@ const SAFE=new Set();for(let k=0;k<4;k++){SAFE.add(13*k);SAFE.add((13*k+8)%52)}
 const ORDER={2:[0,2],3:[0,1,2],4:[0,1,2,3]};
 const $=id=>document.getElementById(id);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-let mode='cpu',count=4,gid=0,act,T,cur,roll,phase;
+let game='ludo',mode='cpu',count=4,gid=0,act,T,cur,roll,phase;
 
 /* ---------- Awaaz ---------- */
 let ac=null,snd=true;
@@ -94,8 +106,8 @@ document.querySelectorAll('.snd').forEach(b=>b.onclick=()=>{
 /* ---------- Coins aur roz ka inaam ---------- */
 function ld(){try{return JSON.parse(localStorage.getItem('ludo2')||'{}')}catch(e){return{}}}
 function sv(d){try{localStorage.setItem('ludo2',JSON.stringify(d))}catch(e){}}
-function showCoins(){const c='🪙 '+(ld().coins||0);$('coins').textContent=c;$('coins2').textContent=c}
-function addCoins(n){const d=ld();d.coins=(d.coins||0)+n;sv(d);showCoins()}
+function showCoins(){const c='🪙 '+(ld().coins||0);$('coins').textContent=c;$('coins2').textContent=c;$('coins3').textContent=c}
+function addCoins(n){if(!n)return;const d=ld();d.coins=(d.coins||0)+n;sv(d);showCoins()}
 const today=()=>new Date().toDateString();
 function dailyBtn(){
   const d=ld();
@@ -112,21 +124,28 @@ $('daily').onclick=()=>{
   alert('Din '+d.streak+': +'+r+' coins mile!');
 };
 $('share').onclick=async()=>{
-  const t='Mere saath Ludo khelo! 🎲 '+location.href.split('?')[0];
+  const t='Mere saath Ludo aur Saap Seedhi khelo! 🎲🐍 '+location.href.split('?')[0];
   try{if(navigator.share){await navigator.share({text:t});return}}catch(e){}
   window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
 };
 
 /* ---------- Menu ---------- */
 function pick(attr,val){document.querySelectorAll('['+attr+']').forEach(b=>b.classList.toggle('sel',b.getAttribute(attr)==val))}
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{game=b.dataset.g;pick('data-g',game)});
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;pick('data-m',mode)});
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=+b.dataset.n;pick('data-n',count)});
-$('go').onclick=()=>{$('menu').hidden=true;$('game').hidden=false;newGame()};
-$('back').onclick=()=>{gid++;$('game').hidden=true;$('menu').hidden=false;showCoins();dailyBtn()};
+$('go').onclick=()=>{
+  $('menu').hidden=true;
+  if(game==='snl'){$('snl').hidden=false;newSnl()}
+  else{$('game').hidden=false;newGame()}
+};
+function goMenu(){gid++;$('game').hidden=true;$('snl').hidden=true;$('menu').hidden=false;showCoins();dailyBtn()}
+$('back').onclick=goMenu;$('sback').onclick=goMenu;
 
-/* ---------- Board ---------- */
 const isCPU=pl=>mode==='cpu'&&pl!==0;
 const nm=pl=>NM[pl]+(isCPU(pl)?' (Computer)':'');
+
+/* ================= LUDO ================= */
 function drawBoard(){
   let s='<svg viewBox="0 0 15 15"><rect width="15" height="15" fill="#faf6ea"/>';
   for(let k=0;k<4;k++){const[x,y]=BO[k];
@@ -157,8 +176,6 @@ function render(){
   }));
 }
 function status(t){const e=$('st');e.textContent=t;e.style.borderColor=phase==='over'?'#22223b':COL[act[cur]]}
-
-/* ---------- Game ---------- */
 function newGame(){
   gid++;
   act=ORDER[count];T=[0,1,2,3].map(()=>[-1,-1,-1,-1]);cur=0;roll=0;phase='roll';
@@ -245,6 +262,105 @@ async function move(pl,i){
   } else next();
 }
 $('dice').onclick=()=>{if(phase!=='over'&&isCPU(act[cur]))return;doRoll()};
+
+/* ================= SAAP SEEDHI ================= */
+const LAD={1:38,4:14,9:31,21:42,28:84,36:44,51:67,71:91,80:100};
+const SNK={16:6,47:26,49:11,56:53,62:19,64:60,87:24,93:73,95:75,98:78};
+const JUMP=Object.assign({},LAD,SNK);
+const SCOL=['#c0392b','#8e44ad','#16a085','#d35400'];
+let sp,sc,sph,sroll;
+function sxy(n){n=Math.max(n,1);const i=n-1,r=Math.floor(i/10);let c=i%10;if(r%2)c=9-c;return[c*10+5,(9-r)*10+5]}
+function drawSnl(){
+  let s='<svg viewBox="0 0 100 100">';
+  for(let n=1;n<=100;n++){
+    const[x,y]=sxy(n),r=Math.floor((n-1)/10),c=(n-1)%10;
+    s+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="${(r+c)%2?'#fdf3d8':'#cfe8c8'}" stroke="#a89f88" stroke-width=".2"/>`;
+    s+=`<text x="${x-4}" y="${y-1.8}" font-size="2.8" fill="#6b6450">${n}</text>`;
+  }
+  Object.keys(LAD).forEach(a=>{
+    const p=sxy(+a),q=sxy(LAD[a]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,nx=-uy*1.4,ny=ux*1.4;
+    s+=`<line x1="${p[0]+nx}" y1="${p[1]+ny}" x2="${q[0]+nx}" y2="${q[1]+ny}" stroke="#8d5a2b" stroke-width=".9"/>`;
+    s+=`<line x1="${p[0]-nx}" y1="${p[1]-ny}" x2="${q[0]-nx}" y2="${q[1]-ny}" stroke="#8d5a2b" stroke-width=".9"/>`;
+    for(let t=3;t<L-1;t+=4.5){const cx=p[0]+ux*t,cy=p[1]+uy*t;
+      s+=`<line x1="${cx+nx}" y1="${cy+ny}" x2="${cx-nx}" y2="${cy-ny}" stroke="#a9713a" stroke-width=".7"/>`;}
+  });
+  Object.keys(SNK).forEach((a,k)=>{
+    const p=sxy(+a),q=sxy(SNK[a]),dx=q[0]-p[0],dy=q[1]-p[1],L=Math.hypot(dx,dy)||1,sg=k%2?1:-1;
+    const mx=(p[0]+q[0])/2+(-dy/L)*7*sg,my=(p[1]+q[1])/2+(dx/L)*7*sg,col=SCOL[k%4];
+    s+=`<path d="M${p[0]} ${p[1]} Q${mx} ${my} ${q[0]} ${q[1]}" stroke="${col}" stroke-width="2" fill="none" stroke-linecap="round" opacity=".9"/>`;
+    s+=`<circle cx="${p[0]}" cy="${p[1]}" r="2.1" fill="${col}"/><circle cx="${p[0]-.7}" cy="${p[1]-.5}" r=".5" fill="#fff"/><circle cx="${p[0]+.7}" cy="${p[1]-.5}" r=".5" fill="#fff"/>`;
+  });
+  s+='</svg>';
+  $('swrap').innerHTML=s;
+}
+function renderS(){
+  const g={};
+  act.forEach(pl=>{const k=Math.max(sp[pl],1);(g[k]=g[k]||[]).push(pl)});
+  Object.keys(g).forEach(k=>g[k].forEach((pl,j)=>{
+    const[x,y]=sxy(+k),n=g[k].length,e=$('s'+pl);
+    e.style.left=(x+(j-(n-1)/2)*3)+'%';e.style.top=y+'%';
+  }));
+}
+function sstatus(t){const e=$('sst');e.textContent=t;e.style.borderColor=sph==='over'?'#22223b':COL[act[sc]]}
+function newSnl(){
+  gid++;
+  act=ORDER[count];sp={};act.forEach(pl=>sp[pl]=0);sc=0;sph='roll';sroll=0;
+  drawSnl();
+  act.forEach(pl=>{
+    const b=document.createElement('button');b.className='tk';b.id='s'+pl;b.style.background=COL[pl];b.style.width='5%';b.tabIndex=-1;
+    b.setAttribute('aria-label',NM[pl]);$('swrap').appendChild(b)});
+  $('sdice').textContent='🎲';renderS();showCoins();
+  sstatus(nm(act[sc])+" ki baari"+(isCPU(act[sc])?"":" — dice phenko"));
+  sauto();
+}
+function sauto(){
+  if(sph==='roll'&&isCPU(act[sc])){const g=gid;setTimeout(()=>{if(g===gid)sRollDice()},900)}
+}
+function snext(){
+  sc=(sc+1)%act.length;sph='roll';
+  sstatus(nm(act[sc])+" ki baari"+(isCPU(act[sc])?"":" — dice phenko"));
+  sauto();
+}
+function sRollDice(){
+  if(sph==='over')return newSnl();
+  if(sph!=='roll')return;
+  const d=$('sdice');d.classList.remove('r');void d.offsetWidth;d.classList.add('r');
+  sRoll();sroll=1+Math.floor(Math.random()*6);d.textContent=sroll;
+  sMove();
+}
+async function sMove(){
+  const pl=act[sc],r=sroll,g=gid;sph='anim';
+  const s0=sp[pl];
+  if(s0+r>100){
+    sstatus(nm(pl)+": 100 par exact number chahiye");
+    await sleep(900);if(g!==gid)return;return snext();
+  }
+  for(let q=s0+1;q<=s0+r;q++){
+    sp[pl]=q;renderS();tone(480+q*3,.06,'triangle');
+    await sleep(170);if(g!==gid)return;
+  }
+  const n=sp[pl];
+  if(JUMP[n]){
+    const up=JUMP[n]>n;
+    await sleep(300);if(g!==gid)return;
+    if(up)[523,659,784,988].forEach((f,i)=>tone(f,.12,'sine',.12,i*.07));
+    else[600,450,330,220].forEach((f,i)=>tone(f,.15,'sawtooth',.1,i*.09));
+    sp[pl]=JUMP[n];renderS();
+    sstatus(nm(pl)+(up?": seedhi mili! 🪜":": saap ne kaata! 🐍"));
+    if(mode==='cpu'&&pl===0&&up)addCoins(3);
+    await sleep(700);if(g!==gid)return;
+  }
+  if(sp[pl]===100){
+    sph='over';sWin();
+    let extra='';
+    if(mode==='cpu'&&pl===0){addCoins(50);extra=' (+50 🪙)'}
+    sstatus('🏆 '+nm(pl)+' jeet gaya!'+extra);$('sdice').textContent='Naya';return;
+  }
+  if(r===6){sph='roll';sstatus(nm(pl)+": 6! Dobara"+(isCPU(pl)?"":" phenko"));sauto()}
+  else snext();
+}
+$('sdice').onclick=()=>{if(sph!=='over'&&isCPU(act[sc]))return;sRollDice()};
+
 showCoins();dailyBtn();
 </script>
 </body>
