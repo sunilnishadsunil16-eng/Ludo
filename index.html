@@ -13,18 +13,21 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,sans-s
 h1{margin:0;font-size:28px}
 .card{width:min(100%,480px);background:var(--card);border:3px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .card h2{margin:0;font-size:16px;opacity:.8}
-.row{display:flex;gap:8px}
+.row{display:flex;gap:8px;align-items:center}
+.top{justify-content:space-between}
 .opt{font:inherit;font-weight:700;font-size:18px;padding:14px;border-radius:12px;border:3px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
 .row .opt{flex:1;text-align:center}
 .opt.sel{border-color:#2b6fd6;background:rgba(43,111,214,.18)}
 .go{font:inherit;font-weight:700;font-size:20px;padding:16px;border-radius:12px;border:0;background:#2f9e5b;color:#fff;cursor:pointer}
+.gold{border-color:#f0b429}
 .bar{display:flex;gap:10px;align-items:center;justify-content:space-between;width:min(100%,480px)}
-.bar .opt{padding:8px 12px;font-size:16px}
+.bar .opt,.top .opt{padding:8px 12px;font-size:16px;flex:0}
+#coins,#coins2{font-weight:700;font-size:18px}
 #game{display:flex;flex-direction:column;align-items:center;gap:12px;width:100%}
 #st{width:min(100%,480px);text-align:center;font-weight:700;font-size:18px;padding:6px 10px;border-radius:12px;background:var(--card);border:3px solid var(--line)}
 #wrap{position:relative;width:min(100%,480px);aspect-ratio:1;border-radius:12px;overflow:hidden}
 #wrap svg{position:absolute;inset:0;width:100%;height:100%}
-.tk{position:absolute;width:5.4%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);transition:left .3s,top .3s;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.tk{position:absolute;width:5.4%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);transition:left .17s,top .17s;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .tk.ok{cursor:pointer;animation:p .8s infinite;z-index:5}
 @keyframes p{50%{box-shadow:0 0 0 5px rgba(34,34,59,.45)}}
 #dice{font:700 40px system-ui,sans-serif;width:84px;height:84px;border-radius:18px;border:3px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
@@ -35,7 +38,8 @@ h1{margin:0;font-size:28px}
 <body>
 
 <div id="menu" class="card">
-  <h1>🎲 Ludo</h1>
+  <div class="row top"><h1>🎲 Ludo</h1><span id="coins">🪙 0</span><button class="opt snd">🔊</button></div>
+  <button class="opt gold" id="daily">🎁 Roz ka inaam lo</button>
   <h2>Kaise khelna hai?</h2>
   <button class="opt sel" data-m="cpu">🤖 Computer ke saath</button>
   <button class="opt" data-m="local">👥 Dosto ke saath (ek phone)</button>
@@ -46,10 +50,11 @@ h1{margin:0;font-size:28px}
     <button class="opt sel" data-n="4">4</button>
   </div>
   <button class="go" id="go">▶ Khel shuru karo</button>
+  <button class="opt" id="share">📲 Dost ko bulao</button>
 </div>
 
 <div id="game" hidden>
-  <div class="bar"><h1>Ludo</h1><button class="opt" id="back">☰ Menu</button></div>
+  <div class="bar"><h1>Ludo</h1><span id="coins2">🪙 0</span><button class="opt snd">🔊</button><button class="opt" id="back">☰ Menu</button></div>
   <div id="st"></div>
   <div id="wrap"></div>
   <button id="dice" aria-label="Dice phenko">🎲</button>
@@ -65,19 +70,63 @@ const BO=[[0,0],[9,0],[9,9],[0,9]],BS=[[1,1],[4,1],[1,4],[4,4]];
 const SAFE=new Set();for(let k=0;k<4;k++){SAFE.add(13*k);SAFE.add((13*k+8)%52)}
 const ORDER={2:[0,2],3:[0,1,2],4:[0,1,2,3]};
 const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let mode='cpu',count=4,gid=0,act,T,cur,roll,phase;
+
+/* ---------- Awaaz ---------- */
+let ac=null,snd=true;
+function tone(f,d=.08,type='sine',v=.15,w=0){
+  if(!snd)return;
+  try{
+    ac=ac||new(window.AudioContext||window.webkitAudioContext)();
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+w;
+    o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);
+    g.gain.exponentialRampToValueAtTime(.001,t+d);
+    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+d);
+  }catch(e){}
+}
+const sRoll=()=>{for(let i=0;i<5;i++)tone(300+i*60,.05,'square',.07,i*.06)};
+const sCap=()=>{tone(220,.25,'sawtooth',.12);tone(120,.3,'sawtooth',.12,.12)};
+const sWin=()=>[523,659,784,1047].forEach((f,i)=>tone(f,.25,'sine',.15,i*.15));
+document.querySelectorAll('.snd').forEach(b=>b.onclick=()=>{
+  snd=!snd;document.querySelectorAll('.snd').forEach(x=>x.textContent=snd?'🔊':'🔇');tone(600)});
+
+/* ---------- Coins aur roz ka inaam ---------- */
+function ld(){try{return JSON.parse(localStorage.getItem('ludo2')||'{}')}catch(e){return{}}}
+function sv(d){try{localStorage.setItem('ludo2',JSON.stringify(d))}catch(e){}}
+function showCoins(){const c='🪙 '+(ld().coins||0);$('coins').textContent=c;$('coins2').textContent=c}
+function addCoins(n){const d=ld();d.coins=(d.coins||0)+n;sv(d);showCoins()}
+const today=()=>new Date().toDateString();
+function dailyBtn(){
+  const d=ld();
+  $('daily').textContent=d.last===today()?'✅ Aaj ka inaam mil gaya (streak '+(d.streak||1)+')':'🎁 Roz ka inaam lo';
+}
+$('daily').onclick=()=>{
+  const d=ld();
+  if(d.last===today()){alert('Aaj ka inaam le liya. Kal phir aana!');return}
+  const y=new Date(Date.now()-864e5).toDateString();
+  d.streak=d.last===y?(d.streak||0)+1:1;
+  const r=Math.min(d.streak,7)*10;
+  d.coins=(d.coins||0)+r;d.last=today();sv(d);
+  showCoins();dailyBtn();sWin();
+  alert('Din '+d.streak+': +'+r+' coins mile!');
+};
+$('share').onclick=async()=>{
+  const t='Mere saath Ludo khelo! 🎲 '+location.href.split('?')[0];
+  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){}
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+};
 
 /* ---------- Menu ---------- */
 function pick(attr,val){document.querySelectorAll('['+attr+']').forEach(b=>b.classList.toggle('sel',b.getAttribute(attr)==val))}
 document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;pick('data-m',mode)});
 document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{count=+b.dataset.n;pick('data-n',count)});
 $('go').onclick=()=>{$('menu').hidden=true;$('game').hidden=false;newGame()};
-$('back').onclick=()=>{gid++;$('game').hidden=true;$('menu').hidden=false};
+$('back').onclick=()=>{gid++;$('game').hidden=true;$('menu').hidden=false;showCoins();dailyBtn()};
 
-/* ---------- Helpers ---------- */
+/* ---------- Board ---------- */
 const isCPU=pl=>mode==='cpu'&&pl!==0;
 const nm=pl=>NM[pl]+(isCPU(pl)?' (Computer)':'');
-
 function drawBoard(){
   let s='<svg viewBox="0 0 15 15"><rect width="15" height="15" fill="#faf6ea"/>';
   for(let k=0;k<4;k++){const[x,y]=BO[k];
@@ -119,7 +168,7 @@ function newGame(){
     b.setAttribute('aria-label',NM[pl]+' goti '+(i+1));
     b.onclick=()=>{if(!isCPU(pl))move(pl,i)};
     $('wrap').appendChild(b)}));
-  $('dice').textContent='🎲';render();
+  $('dice').textContent='🎲';render();showCoins();
   status(nm(act[cur])+" ki baari"+(isCPU(act[cur])?"":" — dice phenko"));
   auto();
 }
@@ -127,7 +176,6 @@ function auto(){
   if(phase==='roll'&&isCPU(act[cur])){const g=gid;setTimeout(()=>{if(g===gid)doRoll()},900)}
 }
 function movable(pl,r){return[0,1,2,3].filter(i=>{const p=T[pl][i];return p===-1?r===6:p+r<=56})}
-
 function capt(pl,np){
   if(np>50)return false;
   const g=(np+13*pl)%52;
@@ -145,11 +193,11 @@ function aiPick(pl,r){
   };
   return movable(pl,r).sort((a,b)=>sc(b)-sc(a))[0];
 }
-
 function doRoll(){
   if(phase==='over')return newGame();
   if(phase!=='roll')return;
   const d=$('dice');d.classList.remove('r');void d.offsetWidth;d.classList.add('r');
+  sRoll();
   roll=1+Math.floor(Math.random()*6);d.textContent=roll;
   const pl=act[cur],m=movable(pl,roll),g=gid;
   if(!m.length){phase='wait';status(nm(pl)+": koi chaal nahi");setTimeout(()=>{if(g===gid)next()},900);return}
@@ -167,15 +215,29 @@ function next(){
   status(nm(act[cur])+" ki baari"+(isCPU(act[cur])?"":" — dice phenko"));
   auto();
 }
-function move(pl,i){
+async function move(pl,i){
   if(phase!=='move'||pl!==act[cur]||!movable(pl,roll).includes(i))return;
+  phase='anim';const g=gid;
   const p=T[pl][i],np=p===-1?0:p+roll;
+  if(p===-1){T[pl][i]=0;render();tone(520,.08,'triangle')}
+  else for(let q=p+1;q<=np;q++){
+    T[pl][i]=q;render();tone(480+q*4,.06,'triangle');
+    await sleep(170);if(g!==gid)return;
+  }
   const cap=capt(pl,np);
-  if(cap){const g=(np+13*pl)%52;
-    act.forEach(o=>{if(o===pl)return;T[o].forEach((q,j)=>{if(q>=0&&q<=50&&(q+13*o)%52===g)T[o][j]=-1})})}
-  T[pl][i]=np;
-  render();
-  if(T[pl].every(x=>x===56)){phase='over';status('🏆 '+nm(pl)+' jeet gaya!');$('dice').textContent='Naya';return}
+  if(cap){
+    const gc=(np+13*pl)%52;
+    act.forEach(o=>{if(o===pl)return;T[o].forEach((q,j)=>{if(q>=0&&q<=50&&(q+13*o)%52===gc)T[o][j]=-1})});
+    render();sCap();
+    if(mode==='cpu'&&pl===0)addCoins(5);
+  }
+  if(np===56)tone(880,.2,'sine',.15);
+  if(T[pl].every(x=>x===56)){
+    phase='over';sWin();
+    let extra='';
+    if(mode==='cpu'&&pl===0){addCoins(50);extra=' (+50 🪙)'}
+    status('🏆 '+nm(pl)+' jeet gaya!'+extra);$('dice').textContent='Naya';return;
+  }
   if(roll===6||cap||np===56){
     phase='roll';
     status(nm(pl)+(cap?": goti kaati! Dobara":": Dobara")+(isCPU(pl)?"":" phenko"));
@@ -183,6 +245,7 @@ function move(pl,i){
   } else next();
 }
 $('dice').onclick=()=>{if(phase!=='over'&&isCPU(act[cur]))return;doRoll()};
+showCoins();dailyBtn();
 </script>
 </body>
 </html>
